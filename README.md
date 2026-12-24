@@ -8,6 +8,8 @@ Use it as is, or fork it to choose your own skills: edit `manifest.json`, then r
 
 **Prerequisites:** Python 3.9+, git, the GitHub CLI `gh` signed in (`gh auth login`), and one supported provider (see [Providers](#providers)). GitHub is the only tracker the workflows support.
 
+**Windows:** run everything from Git Bash, with Python 3.9+ from python.org or the Microsoft Store.
+
 ```bash
 git clone https://github.com/maceorichards/devflow.git
 cd devflow
@@ -17,10 +19,16 @@ cd devflow
 
 The dry run clones the upstream skill repos into `vendor/` at the locked commits and shows what would change, writing nothing outside the clone. The second command builds and installs for Claude Code; to pick other providers, run `./sync.sh providers <list>` instead. Then, in each project, run `/setup-devflow-skills` once (see [Workflows](#workflows)).
 
+If you cloned on Windows before the line-ending fix, bash rejects `sync.sh`. Repair the clone once: commit or stash your changes, then run `git rm -rq --cached . && git reset -q --hard`, or clone again. `devflow.local.json` and `vendor/` are git-ignored and aren't affected.
+
 What the sync edits outside the clone:
 - Each selected provider's skills folder (e.g. `~/.claude/skills`): only folders it marks with `.managed-by-devflow`. A folder of the same name without the marker is skipped.
 - The devflow section of each provider's instructions file (e.g. `~/.claude/CLAUDE.md`), between `devflow` markers. The rest of the file is left alone.
 - The git ignore file git reads, to which it appends the lines in `global/git-ignore-lines` (`.devflow/`, `.worktrees/`, …): the global `core.excludesFile`, else `$XDG_CONFIG_HOME/git/ignore`, else `~/.config/git/ignore`. A system-level `core.excludesFile` is not consulted.
+
+**Uninstall:** run `./sync.sh uninstall --dry-run` to see what would be removed, then `./sync.sh uninstall`. It removes every managed skill from every provider's skills folder and the devflow section from every provider's instructions file. It keeps the git ignore lines (you can delete them yourself from the file it names), `devflow.local.json`, `vendor/`, and each project's `.devflow/` and `.worktrees/`. Then delete the clone.
+
+For a clean reinstall, run `./sync.sh uninstall`, then `./sync.sh`.
 
 ## Workflows
 
@@ -94,6 +102,7 @@ The building blocks can't be slash-only: `disable-model-invocation` also stops o
 ./sync.sh providers <list> [--dry-run] # choose providers (claude,codex,gemini,cursor), then sync
 ./sync.sh edit <skill> # prepare .patch-work/<skill>/{a,b} to change a patch; edit b/
 ./sync.sh save <skill> # write patches/<skill>.patch from .patch-work/<skill>, then ./sync.sh
+./sync.sh uninstall [--dry-run] # remove every managed skill and the devflow sections
 python3 -m unittest    # run the test suite
 ```
 
