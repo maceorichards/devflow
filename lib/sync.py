@@ -12,7 +12,7 @@ Usage (via ../sync.sh):
   sync.sh edit <skill>    prepare .patch-work/<skill>/{a,b} to change a patch (edit b/)
   sync.sh save <skill>    write patches/<skill>.patch from .patch-work/<skill>
   sync.sh uninstall [--dry-run]   remove every managed skill and devflow section
-  sync.sh models [--dry-run]      configure cheap/standard/capable model slugs, then publish
+  sync.sh models [--dry-run]      configure cheap/standard/capable model and effort, then publish
 """
 import filecmp
 import json

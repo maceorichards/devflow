@@ -10,6 +10,23 @@ PROVIDERS = ("claude", "codex", "gemini", "cursor")
 LOCAL_NAME = "models.local.json"
 CLAUDE_ALIASES = ("inherit", "haiku", "sonnet", "opus", "fable")
 
+# How each provider takes a subagent's reasoning effort (#74). A tuple lists the values a
+# tier's separate "effort" may take; None means the provider has no separate effort, and the
+# string is the error that explains where its effort goes instead.
+EFFORT = {
+    "claude": ("low", "medium", "high", "xhigh", "max"),
+    "codex": ("low", "medium", "high", "xhigh", "max", "ultra"),
+    "cursor": None,
+    "gemini": None,
+}
+NO_EFFORT_HINT = {
+    "cursor": "Cursor puts effort in the model name: pick a model name that includes it "
+              "(e.g. claude-opus-5[effort=high] or grok-4.7-xhigh-fast) and drop the effort key",
+    "gemini": "Gemini subagents can't be given an effort at dispatch: set thinkingLevel "
+              "(or thinkingBudget) in Gemini's own settings and drop the effort key",
+}
+TIER_KEYS = ("model", "effort")
+
 
 def local_path(root):
     return os.path.join(root, LOCAL_NAME)
@@ -56,14 +73,47 @@ def validate_table(data, label, require_all_keys=False):
             sys.exit(f"{label}: {name} missing {', '.join(missing)}")
         cleaned = {}
         for tier in TIERS:
-            value = row[tier]
-            if not isinstance(value, str) or not value.strip():
-                sys.exit(f"{label}: {name}.{tier} must be a non-empty string")
-            cleaned[tier] = value.strip()
+            cleaned[tier] = validate_tier(row[tier], name, f"{label}: {name}.{tier}")
         out[name] = cleaned
     if require_all_keys and not out:
         sys.exit(f"{label}: no provider rows")
     return out
+
+
+def validate_tier(value, provider, where):
+    """A tier is a model string, or {"model": ..., "effort": ...} where the provider takes a
+    separate effort. Returns it as written (stripped); normalize() makes the object form."""
+    if isinstance(value, str):
+        if not value.strip():
+            sys.exit(f"{where} must be a non-empty model string")
+        return value.strip()
+    if not isinstance(value, dict):
+        sys.exit(f"{where} must be a model string or an object with model and effort")
+    extra = [k for k in value if k not in TIER_KEYS]
+    if extra:
+        sys.exit(f"{where} has unknown keys: {', '.join(extra)} (known: {', '.join(TIER_KEYS)})")
+    model = value.get("model")
+    if not isinstance(model, str) or not model.strip():
+        sys.exit(f"{where}.model must be a non-empty string")
+    out = {"model": model.strip()}
+    if "effort" in value:
+        out["effort"] = validate_effort(value["effort"], provider, where)
+    return out
+
+
+def validate_effort(effort, provider, where):
+    allowed = EFFORT[provider]
+    if allowed is None:
+        sys.exit(f"{where}: {provider} takes no separate effort. {NO_EFFORT_HINT[provider]}")
+    if not isinstance(effort, str) or effort.strip() not in allowed:
+        sys.exit(f"{where}.effort {effort!r} is not one of: {', '.join(allowed)}")
+    return effort.strip()
+
+
+def normalize(table):
+    """The published shape: every tier an object, {"model": ...} plus "effort" when set."""
+    return {p: {t: ({"model": v} if isinstance(v, str) else dict(v)) for t, v in row.items()}
+            for p, row in table.items()}
 
 
 def selected_slice(table, selected):
@@ -90,7 +140,7 @@ def publish(root, selected, write_atomic, tilde, dry=False):
         return f"WARN models: nothing to publish to {shown}"
     if dry:
         return f"would publish models to {shown}"
-    write_json(dest, sliced, write_atomic)
+    write_json(dest, normalize(sliced), write_atomic)
     return f"published models to {shown}"
 
 
@@ -191,17 +241,26 @@ def configure(root, selected, write_atomic, tilde, dry=False):
                 print(f"  ({len(choices)} models; type a slug from the tool's list)")
         else:
             print("  no live list; type a slug the current tool accepts, or inherit")
+        allowed = EFFORT[provider]
+        if allowed:
+            print("  effort: " + ", ".join(allowed) + " (none: let the subagent use its usual effort)")
         row = dict(current.get(provider) or {})
         for tier in TIERS:
-            default = row.get(tier) or "inherit"
-            try:
-                raw = input(f"  {tier} [{default}]: ")
-            except EOFError:
-                sys.exit("models: no input (run ./sync.sh models in a terminal, or write models.local.json)")
-            value = raw.strip() or default
+            old = row.get(tier)
+            old_model = old.get("model") if isinstance(old, dict) else old
+            old_effort = old.get("effort") if isinstance(old, dict) else None
+            value = ask(f"  {tier} [{old_model or 'inherit'}]: ") or old_model or "inherit"
             if choices and value != "inherit" and value not in choices:
                 print(f"  WARN {value!r} is not in the live list; keeping it anyway")
-            row[tier] = value
+            if not allowed:
+                row[tier] = value
+                continue
+            effort = ask(f"  {tier} effort [{old_effort or 'none'}]: ") or old_effort or "none"
+            if effort == "none":
+                row[tier] = value
+            else:
+                row[tier] = {"model": value, "effort": validate_effort(
+                    effort, provider, f"models: {provider}.{tier}")}
         updated[provider] = row
     validate_table(updated, LOCAL_NAME)
     if dry:
@@ -215,6 +274,13 @@ def configure(root, selected, write_atomic, tilde, dry=False):
     status = publish(root, selected, write_atomic, tilde, dry=False)
     if status:
         print(status)
+
+
+def ask(prompt):
+    try:
+        return input(prompt).strip()
+    except EOFError:
+        sys.exit("models: no input (run ./sync.sh models in a terminal, or write models.local.json)")
 
 
 def publish_preview(table, selected, tilde):
