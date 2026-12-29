@@ -29,5 +29,5 @@ An unattended end-to-end run of a devflow workflow in a throwaway repo, with a s
 _Avoid_: Smoke test, e2e test
 
 **Model tier**:
-One of `cheap`, `standard`, or `capable`: the capability a subagent dispatch asks for. The machine's published model table maps each tier to a slug, or to `inherit`.
+One of `cheap`, `standard`, or `capable`: the capability a subagent dispatch asks for. The machine's published model table maps each tier to a model (a slug, or `inherit`) plus, for providers that take it separately, an optional effort.
 _Avoid_: Cheap model, most capable model, mid-tier

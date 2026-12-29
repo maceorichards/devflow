@@ -69,7 +69,29 @@ Deselecting a provider removes its devflow skills (folders with a `.managed-by-d
 
 ## Model tiers
 
-After the first sync, run `./sync.sh models`. For each selected provider it asks for a `cheap`, `standard`, and `capable` slug (Enter keeps `inherit`, the session model). It writes git-ignored `models.local.json` in the clone and publishes the selected rows to `$XDG_CONFIG_HOME/devflow/models.json`, or `~/.config/devflow/models.json` when that variable is unset. Workflows and `/tdd` stop if that published table, or this provider's row, is missing. Hand-edit `models.local.json` if you prefer, then run `./sync.sh`.
+After the first sync, run `./sync.sh models`. For each selected provider it asks for a `cheap`, `standard`, and `capable` slug (Enter keeps `inherit`, the session model), and, for Claude and Codex, an effort for each (Enter keeps the current one; `none` passes no effort). It writes git-ignored `models.local.json` in the clone and publishes the selected rows to `$XDG_CONFIG_HOME/devflow/models.json`, or `~/.config/devflow/models.json` when that variable is unset. Workflows and `/tdd` stop if that published table, or this provider's row, is missing. Hand-edit `models.local.json` if you prefer, then run `./sync.sh`.
+
+A tier is a model string, or an object with a model and an effort where the provider takes effort separately:
+
+```json
+{
+  "claude": {
+    "cheap":    {"model": "sonnet", "effort": "high"},
+    "standard": {"model": "opus",   "effort": "high"},
+    "capable":  {"model": "opus",   "effort": "xhigh"}
+  },
+  "cursor": {"cheap": "grok-4.7-xhigh-fast", "standard": "claude-opus-5[effort=high]", "capable": "inherit"}
+}
+```
+
+| Provider | Effort | Allowed values |
+|---|---|---|
+| `claude` | separate `"effort"` | `low`, `medium`, `high`, `xhigh`, `max` |
+| `codex` | separate `"effort"` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra` |
+| `cursor` | part of the model name; an `"effort"` key is refused | whatever `agent models` lists |
+| `gemini` | not settable per subagent; set `thinkingLevel` in Gemini's settings | n/a |
+
+Which levels a model supports is up to the provider: devflow checks only the provider's list.
 
 ## Tiers
 
@@ -108,7 +130,7 @@ The building blocks can't be slash-only: `disable-model-invocation` also stops o
 ./sync.sh edit <skill> # prepare .patch-work/<skill>/{a,b} to change a patch; edit b/
 ./sync.sh save <skill> # write patches/<skill>.patch from .patch-work/<skill>, then ./sync.sh
 ./sync.sh uninstall [--dry-run] # remove every managed skill and the devflow sections
-./sync.sh models [--dry-run]    # set cheap/standard/capable slugs per provider, then publish
+./sync.sh models [--dry-run]    # set cheap/standard/capable model (+ effort) per provider, then publish
 python3 -m unittest    # run the test suite
 ```
 
