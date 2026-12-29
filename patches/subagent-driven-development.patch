@@ -1,135 +1,17 @@
-diff -ruN a/SKILL.md b/SKILL.md
---- a/SKILL.md	2026-10-24 03:21:39
-+++ b/SKILL.md	2026-11-04 01:33:20
-@@ -32,30 +32,8 @@
- 
- ## When to Use
- 
--```dot
--digraph when_to_use {
--    "Have implementation plan?" [shape=diamond];
--    "Tasks mostly independent?" [shape=diamond];
--    "Partner chose inline, or no subagent tool?" [shape=diamond];
--    "subagent-driven-development" [shape=box];
--    "executing-plans" [shape=box];
--    "Manual execution or brainstorm first" [shape=box];
-+You have an implementation plan (from `writing-plans`) whose tasks you will execute in this session. In devflow, `/dev-single --rigor` and `run-lanes` call this skill for rigor work. There is no inline alternative: every task gets a tester, a fresh implementer and a task review.
- 
--    "Have implementation plan?" -> "Tasks mostly independent?" [label="yes"];
--    "Have implementation plan?" -> "Manual execution or brainstorm first" [label="no"];
--    "Tasks mostly independent?" -> "Partner chose inline, or no subagent tool?" [label="yes"];
--    "Tasks mostly independent?" -> "Manual execution or brainstorm first" [label="no - tightly coupled"];
--    "Partner chose inline, or no subagent tool?" -> "executing-plans" [label="yes"];
--    "Partner chose inline, or no subagent tool?" -> "subagent-driven-development" [label="no"];
--}
--```
--
--**vs. Executing Plans (inline):**
--- Fresh subagent per task (no context pollution) instead of one context doing every task
--- Review after each task (spec compliance + code quality) instead of only at the end
--- Costs a fresh context per task and per review; inline costs one context plus one final reviewer
--- Both run in this session, share the same plan workspace and ledger, and never pause between tasks
--
- ## The Process
- 
- ```dot
-@@ -124,7 +102,7 @@
- ## Setup
- 
- Ensure the work happens in an isolated workspace: use
--superpowers:using-git-worktrees to create one or verify the existing one.
-+superpowers:using-git-worktrees to create one or verify the existing one. When a devflow caller (`/dev-single`, `run-lanes`) gives you a working directory, that worktree is already prepared: work from it (run every git and script command in a subshell, `(cd <dir> && ...)`, so this session itself stays in the main checkout) and don't create another.
- Never start implementation on a main/master branch without your human
- partner's explicit consent.
- 
-@@ -243,10 +221,22 @@
- all of a long wait's efficiency while guaranteeing a stuck or lost
- child is noticed within minutes, not at the end of the session.
- 
-+### 0. Dispatch the tester (devflow)
-+
-+Record BASE (`git rev-parse HEAD`) **before** this step, so the review package includes the acceptance tests.
-+
-+Run `bash scripts/task-brief PLAN_FILE N`, then dispatch a **tester subagent** using `../tdd/tester-brief.md` (relative to this skill's folder; pass it as an absolute path). Its brief is the task-brief path plus the spec path; exact test names, assertions, values and Interfaces come from the task text. The tester:
-+- writes the interface stubs and acceptance tests,
-+- confirms they fail for the right reason,
-+- commits `test(<scope> task N): acceptance tests`,
-+- reports the commit SHA.
-+
-+The tester never sees implementation code for this task. Record the commit as TEST_COMMIT in the ledger. A tester status other than DONE is handled like an implementer report: provide context, or rule on a plan defect.
-+
- ### 1. Dispatch the implementer
- 
--Record BASE (`git rev-parse HEAD`) before dispatching — the review package
--and fix-round diffs need it.
-+BASE was recorded before the tester ran (step 0) — the review package
-+and fix-round diffs need it. Give the implementer the TEST_COMMIT: the acceptance tests it must make pass, without modifying them, using the `tdd` skill in implementer mode.
- 
- - **Task brief:** before dispatching an implementer, run this skill's
-   `bash scripts/task-brief PLAN_FILE N` — it extracts the task's full text to a
-@@ -287,7 +277,7 @@
- 
- Implementer subagents report one of four statuses. Handle each appropriately:
- 
--**DONE:** Generate the review package (`bash scripts/review-package PLAN_FILE BASE HEAD`, from this skill's directory — it prints the unique file path it wrote; BASE is the commit you recorded before dispatching the implementer — never `HEAD~1`, which silently drops all but the last commit of a multi-commit task), then dispatch the task reviewer with the printed path.
-+**DONE:** Generate the review package in a subshell, never a bare `cd` (`(cd <worktree> && bash <this skill's dir>/scripts/review-package PLAN_FILE BASE HEAD "" TEST_COMMIT)` — it prints the unique file path it wrote; BASE is the commit you recorded before dispatching the implementer — never `HEAD~1`, which silently drops all but the last commit of a multi-commit task), then dispatch the task reviewer with the printed path.
- 
- **DONE_WITH_CONCERNS:** The implementer completed the work but flagged doubts. Read the concerns before proceeding. If the concerns are about correctness or scope, address them before review. If they're observations (e.g., "this file is getting large"), note them and proceed to review.
- 
-@@ -314,7 +304,7 @@
- needed.
- 
- - Hand the reviewer its diff as a file: run this skill's
--  `bash scripts/review-package PLAN_FILE BASE HEAD` and pass the reviewer the file path
-+  `bash scripts/review-package PLAN_FILE BASE HEAD "" TEST_COMMIT` and pass the reviewer the file path
-   it prints (or, without bash: `git log --oneline`, `git diff --stat`,
-   and `git diff -U10` for the range, redirected to one uniquely named
-   file). The output never enters your own context, and the reviewer sees
-@@ -325,6 +315,7 @@
- - **Reviewer inputs:** the task reviewer gets three paths — the same brief
-   file, the report file, and the review package — plus the global
-   constraints that bind the task.
-+- **Acceptance tests (devflow):** the package shows changes since TEST_COMMIT; tell the reviewer any weakening, skipping, deleting or loosening tolerances is Critical unless the ledger allows it.
- - The global-constraints block you hand the reviewer is its attention
-   lens. Copy the binding requirements verbatim from the plan's Global
-   Constraints section or the spec: exact values, exact formats, and the
-@@ -393,7 +384,7 @@
- covering test files in the fix message — a one-line fix does not need the
- whole suite.
- 
--**The re-review is scoped.** Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD`
-+**The re-review is scoped.** Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD "" TEST_COMMIT`
- where FIX_BASE is the head the previous review saw, and dispatch
- [re-review-prompt.md](re-review-prompt.md) with the findings list, the
- brief, the report file, and the printed diff path. The re-reviewer verdicts
-@@ -444,6 +435,8 @@
- 
- ## Final Review
- 
-+**devflow callers skip this section.** When `/dev-single` or `run-lanes` invoked you, don't dispatch the final whole-branch review: the caller's final review (`spec-review`, with its Correctness axis, over the whole feature, with one fix pass) covers the same ground, and running both reviews the same code twice. Go straight to Finish, and add every deferred-minor and parked line from the ledger under "Deferred minors" next to "Rulings I made", so the caller's review triages them.
-+
- The final whole-branch review gets a package too: run
- `bash scripts/review-package PLAN_FILE MERGE_BASE HEAD` (MERGE_BASE = the commit the
- branch started from, e.g. `git merge-base main HEAD`) and include the
-@@ -479,12 +472,13 @@
- whatever you got wrong. A ruling that dies with the workspace was a decision
- made in secret.
- 
--When the final whole-branch review is clean and its fixes are merged,
-+When the final whole-branch review is clean and its fixes are merged
-+(or, for a devflow caller, once the last task review is clean),
- delete this plan's workspace (`rm -rf <workspace>`) — the git history is
- the record now. Sibling directories belong to other plans; leave them
- alone.
- 
--Use superpowers:finishing-a-development-branch.
-+Use superpowers:finishing-a-development-branch — **unless a devflow caller (`/dev-single`, `run-lanes`) invoked you**. Then return to the caller with the "Rulings I made" and "Deferred minors" lists; it runs its own review and finishing step.
- 
- ## Common Rationalizations
- 
 diff -ruN a/implementer-prompt.md b/implementer-prompt.md
---- a/implementer-prompt.md	2026-10-24 03:21:39
-+++ b/implementer-prompt.md	2026-11-04 01:32:46
+--- a/implementer-prompt.md	2026-11-03 09:17:36.522856294 -0500
++++ b/implementer-prompt.md	2026-12-28 19:52:03.705855600 -0500
+@@ -5,8 +5,8 @@
+ ```
+ Subagent (general-purpose):
+   description: "Implement Task N: [task name]"
+-  model: [MODEL — REQUIRED: choose per SKILL.md Model Selection; an omitted
+-         model silently inherits the session's most expensive one]
++  model: [MODEL — REQUIRED: tier from SKILL.md Model Selection, slug from
++         model-tiers; an omitted model silently inherits the session's most expensive one]
+   prompt: |
+     You are implementing Task N: [task name]
+ 
 @@ -33,11 +33,14 @@
  
      Once you're clear on requirements:
@@ -147,6 +29,15 @@ diff -ruN a/implementer-prompt.md b/implementer-prompt.md
  
      Work from: [directory]
  
+@@ -86,7 +89,7 @@
+ 
+     **How to escalate:** Report back with status BLOCKED or NEEDS_CONTEXT. Describe
+     specifically what you're stuck on, what you've tried, and what kind of help you need.
+-    The controller can provide more context, re-dispatch with a more capable model,
++    The controller can provide more context, re-dispatch one tier up,
+     or break the task into smaller pieces.
+ 
+     ## Before Reporting Back: Self-Review
 @@ -127,7 +130,10 @@
  
      ## Report Format
@@ -168,9 +59,34 @@ diff -ruN a/implementer-prompt.md b/implementer-prompt.md
  
      If BLOCKED or NEEDS_CONTEXT, put the specifics in the final message
      itself — the controller acts on it directly.
+diff -ruN a/re-review-prompt.md b/re-review-prompt.md
+--- a/re-review-prompt.md	2026-11-03 09:17:36.522856294 -0500
++++ b/re-review-prompt.md	2026-12-28 19:52:09.658914191 -0500
+@@ -10,8 +10,8 @@
+ ```
+ Subagent (general-purpose):
+   description: "Re-review Task N fix round R"
+-  model: [MODEL — REQUIRED: choose per SKILL.md Model Selection; an omitted
+-         model silently inherits the session's most expensive one]
++  model: [MODEL — REQUIRED: tier from SKILL.md Model Selection, slug from
++         model-tiers; an omitted model silently inherits the session's most expensive one]
+   prompt: |
+     You are re-reviewing one task's fix round. A previous review produced
+     findings; an implementer has attempted to fix them. Your job is to
+@@ -101,8 +101,8 @@
+ ```
+ 
+ **Placeholders:**
+-- `[MODEL]` — REQUIRED: reviewer model per SKILL.md Model Selection; scoped
+-  re-reviews of small fix diffs take a cheap-to-mid tier
++- `[MODEL]` — REQUIRED: reviewer tier per SKILL.md Model Selection, slug from model-tiers; scoped
++  re-reviews of small fix diffs take `standard`
+ - `[BRIEF_FILE]` — the task brief file (same file the implementer worked from)
+ - `[FINDINGS]` — the Critical/Important findings and spec gaps from the
+   previous review, copied verbatim, one per bullet
 diff -ruN a/scripts/review-package b/scripts/review-package
---- a/scripts/review-package	2026-10-24 03:21:39
-+++ b/scripts/review-package	2026-11-04 01:32:46
+--- a/scripts/review-package	2026-11-03 09:17:36.522963727 -0500
++++ b/scripts/review-package	2026-12-28 19:51:54.785493853 -0500
 @@ -4,30 +4,37 @@
  # call. Using the recorded per-task BASE (not HEAD~1) keeps multi-commit
  # tasks intact.
@@ -252,8 +168,8 @@ diff -ruN a/scripts/review-package b/scripts/review-package
    git diff -U10 "${base}..${head}"
  } > "$out"
 diff -ruN a/scripts/task-brief b/scripts/task-brief
---- a/scripts/task-brief	2026-10-24 03:21:39
-+++ b/scripts/task-brief	2026-11-04 01:32:46
+--- a/scripts/task-brief	2026-11-03 09:17:36.523120163 -0500
++++ b/scripts/task-brief	2026-12-28 19:51:54.785563885 -0500
 @@ -3,6 +3,9 @@
  # implementer reads in one call, so the task text never has to be pasted
  # through the controller's context.
@@ -275,11 +191,10 @@ diff -ruN a/scripts/task-brief b/scripts/task-brief
      intask = ($0 ~ ("^#+[ \t]+Task[ \t]+" n "([^0-9]|$)"))
    }
    intask { print }
-@@ -39,5 +42,15 @@
-   echo "task ${n} not found in ${plan} (no heading matching 'Task ${n}')" >&2
+@@ -40,4 +43,14 @@
    exit 3
  fi
-+
+ 
 +# Append the plan-wide sections that bind every task.
 +extra=$(awk '
 +  /^(```|~~~)/ { f = substr($0, 1, 3); if (fence == "") fence = f; else if (f == fence) fence = "" }
@@ -289,5 +204,274 @@ diff -ruN a/scripts/task-brief b/scripts/task-brief
 +  on { print }
 +' "$plan")
 +[ -z "$extra" ] || printf '\n%s\n' "$extra" >> "$out"
- 
++
  echo "wrote ${out}: $(wc -l < "$out" | tr -d ' ') lines"
+diff -ruN a/SKILL.md b/SKILL.md
+--- a/SKILL.md	2026-11-03 09:17:36.801532964 -0500
++++ b/SKILL.md	2026-12-28 19:52:09.857916150 -0500
+@@ -32,29 +32,7 @@
+ 
+ ## When to Use
+ 
+-```dot
+-digraph when_to_use {
+-    "Have implementation plan?" [shape=diamond];
+-    "Tasks mostly independent?" [shape=diamond];
+-    "Partner chose inline, or no subagent tool?" [shape=diamond];
+-    "subagent-driven-development" [shape=box];
+-    "executing-plans" [shape=box];
+-    "Manual execution or brainstorm first" [shape=box];
+-
+-    "Have implementation plan?" -> "Tasks mostly independent?" [label="yes"];
+-    "Have implementation plan?" -> "Manual execution or brainstorm first" [label="no"];
+-    "Tasks mostly independent?" -> "Partner chose inline, or no subagent tool?" [label="yes"];
+-    "Tasks mostly independent?" -> "Manual execution or brainstorm first" [label="no - tightly coupled"];
+-    "Partner chose inline, or no subagent tool?" -> "executing-plans" [label="yes"];
+-    "Partner chose inline, or no subagent tool?" -> "subagent-driven-development" [label="no"];
+-}
+-```
+-
+-**vs. Executing Plans (inline):**
+-- Fresh subagent per task (no context pollution) instead of one context doing every task
+-- Review after each task (spec compliance + code quality) instead of only at the end
+-- Costs a fresh context per task and per review; inline costs one context plus one final reviewer
+-- Both run in this session, share the same plan workspace and ledger, and never pause between tasks
++You have an implementation plan (from `writing-plans`) whose tasks you will execute in this session. In devflow, `/dev-single --rigor` and `run-lanes` call this skill for rigor work. There is no inline alternative: every task gets a tester, a fresh implementer and a task review.
+ 
+ ## The Process
+ 
+@@ -72,7 +50,7 @@
+         "Spec ✅ and quality approved?" [shape=diamond];
+         "Finding conflicts with plan text?" [shape=diamond];
+         "Rule on the conflict, ledger the ruling" [shape=box];
+-        "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, more capable model" [shape=box];
++        "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, one tier up" [shape=box];
+         "Dispatch scoped re-review (./re-review-prompt.md)" [shape=box];
+         "All findings addressed?" [shape=diamond];
+         "R = 5?" [shape=diamond];
+@@ -100,13 +78,13 @@
+     "Spec ✅ and quality approved?" -> "Append completion to ledger, mark todo complete" [label="yes"];
+     "Spec ✅ and quality approved?" -> "Finding conflicts with plan text?" [label="no"];
+     "Finding conflicts with plan text?" -> "Rule on the conflict, ledger the ruling" [label="yes"];
+-    "Rule on the conflict, ledger the ruling" -> "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, more capable model";
+-    "Finding conflicts with plan text?" -> "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, more capable model" [label="no"];
+-    "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, more capable model" -> "Dispatch scoped re-review (./re-review-prompt.md)";
++    "Rule on the conflict, ledger the ruling" -> "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, one tier up";
++    "Finding conflicts with plan text?" -> "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, one tier up" [label="no"];
++    "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, one tier up" -> "Dispatch scoped re-review (./re-review-prompt.md)";
+     "Dispatch scoped re-review (./re-review-prompt.md)" -> "All findings addressed?";
+     "All findings addressed?" -> "Append completion to ledger, mark todo complete" [label="yes"];
+     "All findings addressed?" -> "R = 5?" [label="no"];
+-    "R = 5?" -> "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, more capable model" [label="no - next round"];
++    "R = 5?" -> "Fix round R of 5: R≤3 resume implementer; R≥4 fresh implementer, one tier up" [label="no - next round"];
+     "R = 5?" -> "Adjudicate each open finding" [label="yes - breaker trips"];
+     "Adjudicate each open finding" -> "Any load-bearing finding?";
+     "Any load-bearing finding?" -> "Rule and continue; stop only if every path forward is a guess" [label="yes"];
+@@ -124,7 +102,7 @@
+ ## Setup
+ 
+ Ensure the work happens in an isolated workspace: use
+-superpowers:using-git-worktrees to create one or verify the existing one.
++superpowers:using-git-worktrees to create one or verify the existing one. When a devflow caller (`/dev-single`, `run-lanes`) gives you a working directory, that worktree is already prepared: work from it (run every git and script command in a subshell, `(cd <dir> && ...)`, so this session itself stays in the main checkout) and don't create another.
+ Never start implementation on a main/master branch without your human
+ partner's explicit consent.
+ 
+@@ -183,22 +161,22 @@
+ 
+ ## Model Selection
+ 
+-Use the least powerful model that can handle each role to conserve cost and increase speed.
++Choose a tier: `cheap`, `standard`, or `capable`. Resolve the slug with `../model-tiers/SKILL.md` (relative to this skill's folder; pass it as an absolute path). Never invent a product model name.
+ 
+-**Mechanical implementation tasks** (isolated functions, clear specs, 1-2 files): use a fast, cheap model. Most implementation tasks are mechanical when the plan is well-specified.
++**Mechanical implementation tasks** (isolated functions, clear specs, 1-2 files): `cheap`. Most implementation tasks are mechanical when the plan is well-specified.
+ 
+-**Integration and judgment tasks** (multi-file coordination, pattern matching, debugging): use a standard model.
++**Integration and judgment tasks** (multi-file coordination, pattern matching, debugging): `standard`.
+ 
+-**Architecture and design tasks**: use the most capable available model.
+-The final whole-branch review is one of these — dispatch it on the most
+-capable available model, not the session default.
++**Architecture and design tasks**: `capable`.
++The final whole-branch review is one of these — dispatch it on `capable`,
++not the session default.
+ 
+-**Review tasks**: choose the model with the same judgment, scaled to the
+-diff's size, complexity, and risk. A small mechanical diff does not need the
+-most capable model; a subtle concurrency change does. Scoped re-reviews of
+-small fix diffs take a cheap-to-mid tier.
++**Review tasks**: choose the tier with the same judgment, scaled to the
++diff's size, complexity, and risk. A small mechanical diff does not need
++`capable`; a subtle concurrency change does. Scoped re-reviews of
++small fix diffs take `standard`.
+ 
+-**Fix-loop escalation (rounds 4-5)**: use a model at least one tier above
++**Fix-loop escalation (rounds 4-5)**: use a tier at least one step above
+ the implementer that got stuck.
+ 
+ **Always specify the model explicitly when dispatching a subagent.** An
+@@ -207,16 +185,16 @@
+ 
+ **Turn count beats token price.** Wall-clock and context cost scale with how
+ many turns a subagent takes, and the cheapest models routinely take 2-3× the
+-turns on multi-step work — costing more overall. Use a mid-tier model as the
++turns on multi-step work — costing more overall. Use `standard` as the
+ floor for reviewers and for implementers working from prose descriptions.
+ When the task's plan text contains the complete code to write, the
+-implementation is transcription plus testing: use the cheapest tier for
+-that implementer. Single-file mechanical fixes also take the cheapest tier.
++implementation is transcription plus testing: use `cheap` for
++that implementer. Single-file mechanical fixes also take `cheap`.
+ 
+ **Task complexity signals (implementation tasks):**
+-- Touches 1-2 files with a complete spec → cheap model
+-- Touches multiple files with integration concerns → standard model
+-- Requires design judgment or broad codebase understanding → most capable model
++- Touches 1-2 files with a complete spec → `cheap`
++- Touches multiple files with integration concerns → `standard`
++- Requires design judgment or broad codebase understanding → `capable`
+ 
+ ## The Task Loop
+ 
+@@ -243,10 +221,22 @@
+ all of a long wait's efficiency while guaranteeing a stuck or lost
+ child is noticed within minutes, not at the end of the session.
+ 
++### 0. Dispatch the tester (devflow)
++
++Record BASE (`git rev-parse HEAD`) **before** this step, so the review package includes the acceptance tests.
++
++Run `bash scripts/task-brief PLAN_FILE N`, then dispatch a **tester subagent** on the `capable` tier using `../tdd/tester-brief.md` (relative to this skill's folder; pass it as an absolute path). Its brief is the task-brief path plus the spec path; exact test names, assertions, values and Interfaces come from the task text. The tester:
++- writes the interface stubs and acceptance tests,
++- confirms they fail for the right reason,
++- commits `test(<scope> task N): acceptance tests`,
++- reports the commit SHA.
++
++The tester never sees implementation code for this task. Record the commit as TEST_COMMIT in the ledger. A tester status other than DONE is handled like an implementer report: provide context, or rule on a plan defect.
++
+ ### 1. Dispatch the implementer
+ 
+-Record BASE (`git rev-parse HEAD`) before dispatching — the review package
+-and fix-round diffs need it.
++BASE was recorded before the tester ran (step 0) — the review package
++and fix-round diffs need it. Give the implementer the TEST_COMMIT: the acceptance tests it must make pass, without modifying them, using the `tdd` skill in implementer mode.
+ 
+ - **Task brief:** before dispatching an implementer, run this skill's
+   `bash scripts/task-brief PLAN_FILE N` — it extracts the task's full text to a
+@@ -287,7 +277,7 @@
+ 
+ Implementer subagents report one of four statuses. Handle each appropriately:
+ 
+-**DONE:** Generate the review package (`bash scripts/review-package PLAN_FILE BASE HEAD`, from this skill's directory — it prints the unique file path it wrote; BASE is the commit you recorded before dispatching the implementer — never `HEAD~1`, which silently drops all but the last commit of a multi-commit task), then dispatch the task reviewer with the printed path.
++**DONE:** Generate the review package in a subshell, never a bare `cd` (`(cd <worktree> && bash <this skill's dir>/scripts/review-package PLAN_FILE BASE HEAD "" TEST_COMMIT)` — it prints the unique file path it wrote; BASE is the commit you recorded before dispatching the implementer — never `HEAD~1`, which silently drops all but the last commit of a multi-commit task), then dispatch the task reviewer with the printed path.
+ 
+ **DONE_WITH_CONCERNS:** The implementer completed the work but flagged doubts. Read the concerns before proceeding. If the concerns are about correctness or scope, address them before review. If they're observations (e.g., "this file is getting large"), note them and proceed to review.
+ 
+@@ -295,7 +285,7 @@
+ 
+ **BLOCKED:** The implementer cannot complete the task. Assess the blocker:
+ 1. If it's a context problem, provide more context and re-dispatch with the same model
+-2. If the task requires more reasoning, re-dispatch with a more capable model
++2. If the task requires more reasoning, re-dispatch one tier up (see Model Selection)
+ 3. If the task is too large, break it into smaller pieces
+ 4. If the plan itself is wrong, rule on the correction, ledger it, and re-dispatch with the ruling carried in the dispatch
+ 
+@@ -314,7 +304,7 @@
+ needed.
+ 
+ - Hand the reviewer its diff as a file: run this skill's
+-  `bash scripts/review-package PLAN_FILE BASE HEAD` and pass the reviewer the file path
++  `bash scripts/review-package PLAN_FILE BASE HEAD "" TEST_COMMIT` and pass the reviewer the file path
+   it prints (or, without bash: `git log --oneline`, `git diff --stat`,
+   and `git diff -U10` for the range, redirected to one uniquely named
+   file). The output never enters your own context, and the reviewer sees
+@@ -325,6 +315,7 @@
+ - **Reviewer inputs:** the task reviewer gets three paths — the same brief
+   file, the report file, and the review package — plus the global
+   constraints that bind the task.
++- **Acceptance tests (devflow):** the package shows changes since TEST_COMMIT; tell the reviewer any weakening, skipping, deleting or loosening tolerances is Critical unless the ledger allows it.
+ - The global-constraints block you hand the reviewer is its attention
+   lens. Copy the binding requirements verbatim from the plan's Global
+   Constraints section or the spec: exact values, exact formats, and the
+@@ -378,7 +369,7 @@
+ dispatch a fresh implementer carrying the brief path, the report-file path,
+ and the findings — the report file is the persistent memory either way.
+ 
+-**Rounds 4-5 — dispatch a fresh implementer on a more capable model** (per
++**Rounds 4-5 — dispatch a fresh implementer one tier up** (per
+ Model Selection), with the brief path, the report-file path, the open
+ findings, and this framing: "A prior implementer attempted this task
+ [N] times; you own it now. Read the report file for what was tried." A loop
+@@ -393,7 +384,7 @@
+ covering test files in the fix message — a one-line fix does not need the
+ whole suite.
+ 
+-**The re-review is scoped.** Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD`
++**The re-review is scoped.** Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD "" TEST_COMMIT`
+ where FIX_BASE is the head the previous review saw, and dispatch
+ [re-review-prompt.md](re-review-prompt.md) with the findings list, the
+ brief, the report file, and the printed diff path. The re-reviewer verdicts
+@@ -444,12 +435,14 @@
+ 
+ ## Final Review
+ 
++**devflow callers skip this section.** When `/dev-single` or `run-lanes` invoked you, don't dispatch the final whole-branch review: the caller's final review (`spec-review`, with its Correctness axis, over the whole feature, with one fix pass) covers the same ground, and running both reviews the same code twice. Go straight to Finish, and add every deferred-minor and parked line from the ledger under "Deferred minors" next to "Rulings I made", so the caller's review triages them.
++
+ The final whole-branch review gets a package too: run
+ `bash scripts/review-package PLAN_FILE MERGE_BASE HEAD` (MERGE_BASE = the commit the
+ branch started from, e.g. `git merge-base main HEAD`) and include the
+ printed path in the final review dispatch, so the final reviewer reads
+ one file instead of re-deriving the branch diff with git commands. Dispatch
+-on the most capable available model (see Model Selection), using
++on the `capable` tier (see Model Selection), using
+ superpowers:requesting-code-review's
+ [code-reviewer.md](../requesting-code-review/code-reviewer.md). Point it at
+ the ledger's deferred-minor and parked lines so it can triage which must be
+@@ -479,12 +472,13 @@
+ whatever you got wrong. A ruling that dies with the workspace was a decision
+ made in secret.
+ 
+-When the final whole-branch review is clean and its fixes are merged,
++When the final whole-branch review is clean and its fixes are merged
++(or, for a devflow caller, once the last task review is clean),
+ delete this plan's workspace (`rm -rf <workspace>`) — the git history is
+ the record now. Sibling directories belong to other plans; leave them
+ alone.
+ 
+-Use superpowers:finishing-a-development-branch.
++Use superpowers:finishing-a-development-branch — **unless a devflow caller (`/dev-single`, `run-lanes`) invoked you**. Then return to the caller with the "Rulings I made" and "Deferred minors" lists; it runs its own review and finishing step.
+ 
+ ## Common Rationalizations
+ 
+@@ -559,7 +553,7 @@
+ ...
+ 
+ [After all tasks]
+-[Run review-package PLAN_FILE MERGE_BASE HEAD; dispatch final code-reviewer, most capable model]
++[Run review-package PLAN_FILE MERGE_BASE HEAD; dispatch final code-reviewer, capable tier]
+ Final reviewer: All requirements met. Deferred minors triaged: none block merge.
+ 
+ [Delete this plan's workspace — the record now lives in git]
+diff -ruN a/task-reviewer-prompt.md b/task-reviewer-prompt.md
+--- a/task-reviewer-prompt.md	2026-11-03 09:17:36.523120163 -0500
++++ b/task-reviewer-prompt.md	2026-12-28 19:52:06.627884358 -0500
+@@ -10,8 +10,8 @@
+ ```
+ Subagent (general-purpose):
+   description: "Review Task N (spec + quality)"
+-  model: [MODEL — REQUIRED: choose per SKILL.md Model Selection; an omitted
+-         model silently inherits the session's most expensive one]
++  model: [MODEL — REQUIRED: tier from SKILL.md Model Selection, slug from
++         model-tiers; an omitted model silently inherits the session's most expensive one]
+   prompt: |
+     You are reviewing one task's implementation: first whether it matches its
+     requirements, then whether it is well-built. This is a task-scoped gate,
+@@ -188,7 +188,7 @@
+ ```
+ 
+ **Placeholders:**
+-- `[MODEL]` — REQUIRED: reviewer model per SKILL.md Model Selection
++- `[MODEL]` — REQUIRED: reviewer tier per SKILL.md Model Selection, slug from model-tiers
+ - `[BRIEF_FILE]` — REQUIRED: the task brief file (`bash scripts/task-brief PLAN N`
+   prints the path; same file the implementer worked from)
+ - `[GLOBAL_CONSTRAINTS]` — the binding requirements copied verbatim from

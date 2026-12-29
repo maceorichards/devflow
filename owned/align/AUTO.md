@@ -24,14 +24,14 @@ Every call you make in place of the user goes in `$MAIN/.devflow/runs/iss-N-deci
 Questions meant for the user about *what to build* go to a stand-in. Use this for grilling rounds (including `domain-modeling` challenges and ADR offers), the `to-spec` seam check, and the spec review.
 
 1. Ask the round exactly as `grilling` says: the whole frontier, numbered, with a ➡️ recommendation per question. Write the round to the decision log under a `## Round <k>` heading.
-2. Instead of ending your turn, dispatch a **fresh** subagent on the most capable model available, with the decision log's absolute path, the feature description, and `$MAIN`. Use this prompt:
+2. Instead of ending your turn, dispatch a **fresh** subagent on the `capable` tier (`../model-tiers/SKILL.md`), with the decision log's absolute path, the feature description, and `$MAIN`. Use this prompt:
 
    > You stand in for the person who asked for this feature: "<description>". Answer the latest round in <decision log path> as they would. Prefer the smallest scope that satisfies the description; reject scope creep; accept a recommendation only if you would defend it to them. You may read the repository at <MAIN> to check facts; don't edit anything. For each question, reply `Qn: accept` or `Qn: override: <answer> because <reason>`. When the round has no open questions left, reply `shared understanding: yes` or name what is still unclear.
 
 3. Record each answer in the log, then continue as if the user had answered: recompute the frontier and ask the next round the same way.
 4. Grilling ends when the stand-in replies `shared understanding: yes` and the frontier is empty.
 
-**Spec review (align §5):** dispatch a fresh stand-in with the spec path and the decision log: "Check this spec against the answers in the log. List every contradiction or missing decision, or reply `approved`." Fix what it lists with `to-spec` in update mode, log the fixes, and treat the spec as approved.
+**Spec review (align §5):** dispatch a fresh stand-in on the `capable` tier (`../model-tiers/SKILL.md`) with the spec path and the decision log: "Check this spec against the answers in the log. List every contradiction or missing decision, or reply `approved`." Fix what it lists with `to-spec` in update mode, log the fixes, and treat the spec as approved.
 
 ## What each other pause becomes
 

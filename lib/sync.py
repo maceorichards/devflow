@@ -12,6 +12,7 @@ Usage (via ../sync.sh):
   sync.sh edit <skill>    prepare .patch-work/<skill>/{a,b} to change a patch (edit b/)
   sync.sh save <skill>    write patches/<skill>.patch from .patch-work/<skill>
   sync.sh uninstall [--dry-run]   remove every managed skill and devflow section
+  sync.sh models [--dry-run]      configure cheap/standard/capable model slugs, then publish
 """
 import filecmp
 import json
@@ -22,6 +23,12 @@ import stat
 import subprocess
 import sys
 import tempfile
+import importlib.util
+
+_models_spec = importlib.util.spec_from_file_location(
+    "devflow_models", os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.py"))
+models = importlib.util.module_from_spec(_models_spec)
+_models_spec.loader.exec_module(models)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(ROOT, "manifest.json")
@@ -588,6 +595,9 @@ def apply_all(man, lock, dry=False, only_sources=None, selected=None):
             print("  " + status)
     status = sync_git_ignore(dry)
     print(status if status.startswith("WARN") else "  " + status)  # #37: a WARN starts its line
+    published = models.publish(ROOT, selected, write_atomic, tilde, dry=dry)
+    if published:
+        print(published if published.startswith("WARN") else "  " + published)
     for p in man["providers"]:
         if p["name"] in selected and not p["instructions"]:
             print(f"note: {p['name']} reads no instructions file: paste global/claude-md-section.md "
@@ -757,7 +767,7 @@ def uninstall_notes():
     except ValueError as e:
         print(f"  git ignore lines kept (could not locate the git ignore file: {e}): {want}")
     print("  Cursor: delete the devflow section from Customize \u2192 Rules if you added it")
-    print("  kept: this clone (devflow.local.json, vendor/) and every project's .devflow/ and .worktrees/")
+    print("  kept: this clone (devflow.local.json, models.local.json, vendor/) and every project's .devflow/ and .worktrees/")
     print("  to reinstall: ./sync.sh")
 
 
@@ -771,8 +781,12 @@ def uninstall(argv):
     failures = []
     skills = uninstall_skills(man, dry, failures)
     sections, skips = uninstall_instructions(man, dry)
+    published = models.remove_published(tilde, dry=dry)
+    if published:
+        print("models")
+        print("  " + published)
     uninstall_notes()
-    if not skills and not sections:
+    if not skills and not sections and not published:
         print("nothing to remove")
     if skips:
         print(f"{skips} item(s) left for you to remove by hand (see the SKIP lines above)")
@@ -790,6 +804,9 @@ def main(argv):
     if argv[:1] == ["save"] and len(argv) == 2:
         return save(man, argv[1])
     dry = argv[-1:] == ["--dry-run"]
+    if argv[:1] == ["models"] and argv in (["models"], ["models", "--dry-run"]):
+        models.configure(ROOT, selected_providers(man), write_atomic, tilde, dry=dry)
+        return
     if argv == ["--update"]:
         fails = update(man, lock)
     elif argv in ([], ["--dry-run"]) or (argv[:1] == ["providers"] and len(argv) == 2 + dry):

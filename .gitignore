@@ -3,6 +3,7 @@ vendor
 .patch-work/
 __pycache__/
 devflow.local.json
+models.local.json
 # per-tool instructions files: AGENTS.md is the shared one
 /CLAUDE.md
 /CLAUDE.local.md

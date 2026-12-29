@@ -26,7 +26,7 @@ What the sync edits outside the clone:
 - The devflow section of each provider's instructions file (e.g. `~/.claude/CLAUDE.md`), between `devflow` markers. The rest of the file is left alone.
 - The git ignore file git reads, to which it appends the lines in `global/git-ignore-lines` (`.devflow/`, `.worktrees/`, …): the global `core.excludesFile`, else `$XDG_CONFIG_HOME/git/ignore`, else `~/.config/git/ignore`. A system-level `core.excludesFile` is not consulted.
 
-**Uninstall:** run `./sync.sh uninstall --dry-run` to see what would be removed, then `./sync.sh uninstall`. It removes every managed skill from every provider's skills folder and the devflow section from every provider's instructions file. It keeps the git ignore lines (you can delete them yourself from the file it names), `devflow.local.json`, `vendor/`, and each project's `.devflow/` and `.worktrees/`. Then delete the clone.
+**Uninstall:** run `./sync.sh uninstall --dry-run` to see what would be removed, then `./sync.sh uninstall`. It removes every managed skill from every provider's skills folder and the devflow section from every provider's instructions file. It removes the published model table. It keeps the git ignore lines (you can delete them yourself from the file it names), `devflow.local.json`, `models.local.json`, `vendor/`, and each project's `.devflow/` and `.worktrees/`. Then delete the clone.
 
 For a clean reinstall, run `./sync.sh uninstall`, then `./sync.sh`.
 
@@ -67,6 +67,10 @@ Cursor also reads `~/.claude/skills` and `~/.codex/skills`, so with Claude or Co
 
 Deselecting a provider removes its devflow skills (folders with a `.managed-by-devflow` marker) and its devflow section. Cleanup skips symlinked skill folders, folders that are the same directory as one still installed to, and instructions files whose `devflow` markers are malformed.
 
+## Model tiers
+
+After the first sync, run `./sync.sh models`. For each selected provider it asks for a `cheap`, `standard`, and `capable` slug (Enter keeps `inherit`, the session model). It writes git-ignored `models.local.json` in the clone and publishes the selected rows to `$XDG_CONFIG_HOME/devflow/models.json`, or `~/.config/devflow/models.json` when that variable is unset. Workflows and `/tdd` stop if that published table, or this provider's row, is missing. Hand-edit `models.local.json` if you prefer, then run `./sync.sh`.
+
 ## Tiers
 
 | Tier | Meaning | How it's set |
@@ -85,6 +89,7 @@ The building blocks can't be slash-only: `disable-model-invocation` also stops o
 | `DESIGN.md` | Why: the design decisions and what was rejected |
 | `manifest.json` | Every managed skill (source, upstream path, tier, description override, patch) and the providers table |
 | `devflow.local.json` | Which providers this machine installs to (git-ignored; written by `./sync.sh providers`) |
+| `models.local.json` | This machine's `cheap` / `standard` / `capable` model slugs per provider (git-ignored; written by `./sync.sh models`) |
 | `vendor.lock` | The upstream commits the patches were last applied against (written by `sync.sh`) |
 | `patches/` | Diffs against upstream skills |
 | `owned/` | devflow's own skills. Never synced from upstream. `tdd` was forked once from Matt Pocock's (see `owned/tdd/ORIGIN.md`). |
@@ -103,6 +108,7 @@ The building blocks can't be slash-only: `disable-model-invocation` also stops o
 ./sync.sh edit <skill> # prepare .patch-work/<skill>/{a,b} to change a patch; edit b/
 ./sync.sh save <skill> # write patches/<skill>.patch from .patch-work/<skill>, then ./sync.sh
 ./sync.sh uninstall [--dry-run] # remove every managed skill and the devflow sections
+./sync.sh models [--dry-run]    # set cheap/standard/capable slugs per provider, then publish
 python3 -m unittest    # run the test suite
 ```
 

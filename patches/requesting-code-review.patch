@@ -1,0 +1,12 @@
+diff -ruN a/SKILL.md b/SKILL.md
+--- a/SKILL.md	2026-11-03 09:17:36.522509751 -0500
++++ b/SKILL.md	2026-12-28 19:52:13.729954266 -0500
+@@ -31,7 +31,7 @@
+ 
+ **2. Dispatch code reviewer subagent:**
+ 
+-Dispatch a `general-purpose` subagent, filling the template at [code-reviewer.md](code-reviewer.md)
++Dispatch a `general-purpose` subagent on the `capable` tier (`../model-tiers/SKILL.md`, pass as an absolute path), filling the template at [code-reviewer.md](code-reviewer.md). If `subagent-driven-development` already named a tier, use that tier.
+ 
+ **Placeholders:**
+ - `{DESCRIPTION}` - Brief summary of what you built

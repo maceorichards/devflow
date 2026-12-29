@@ -113,6 +113,7 @@ class SourceEncodingTest(unittest.TestCase):
     def test_sync_library_names_utf8_for_every_text_io_call(self):
         # #52 user stories 7 and 8: the sync reads, writes and decodes as UTF-8
         self.assertNoViolations("lib/sync.py")
+        self.assertNoViolations("lib/models.py")
 
     def test_smoke_driver_names_utf8_for_every_text_io_call(self):
         # #52 user story 20: the smoke driver decodes agent output and its files as UTF-8

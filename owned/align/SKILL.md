@@ -30,6 +30,7 @@ Check each of these, and stop with a clear message if one fails:
    - These files are untracked and only the main checkout needs them, so nothing has to be committed or pushed. If the repo has only the old tracked `docs/agents` folder at its root, say so and ask the user to re-run `/setup-devflow-skills`, which moves it.
 3. `git -C "$MAIN" check-ignore -q .devflow/x`. If `.devflow/` isn't ignored, warn the user (devflow normally ignores it globally) and offer to add it to the repo's `.gitignore`. (Auto mode: add it to `$MAIN/.git/info/exclude` instead.)
 4. The working tree you start from has no uncommitted changes you would carry along. If it does, ask before continuing. (Auto mode: stop and report; this is a hard stop.)
+5. The published model table from `../model-tiers/SKILL.md` exists and has a row for this provider. If not, stop and tell the user to run `./sync.sh models` in the devflow clone.
 
 ## 1. Feature worktree first
 
