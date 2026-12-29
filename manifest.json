@@ -18,6 +18,7 @@
     {"name": "align", "source": "owned", "path": "owned/align", "tier": "sub"},
     {"name": "run-lanes", "source": "owned", "path": "owned/run-lanes", "tier": "sub"},
     {"name": "tdd", "source": "owned", "path": "owned/tdd", "tier": "sub"},
+    {"name": "model-tiers", "source": "owned", "path": "owned/model-tiers", "tier": "sub"},
 
     {"name": "grill-with-docs", "source": "matt", "path": "skills/engineering/grill-with-docs", "tier": "sub",
      "description": "Devflow building block: grilling interview that also updates docs/GLOSSARY.md and ADRs. Use only when a devflow workflow calls for it, or the user asks for it by name."},
@@ -49,7 +50,7 @@
      "description": "Devflow building block: turn a spec (optionally one ticket) into an exact task-by-task plan. Use only when a devflow workflow calls for it, or the user asks for it by name."},
     {"name": "subagent-driven-development", "source": "superpowers", "path": "skills/subagent-driven-development", "tier": "sub", "patch": "patches/subagent-driven-development.patch",
      "description": "Devflow building block: execute a plan with a tester, a fresh implementer and a review per task. Use only when a devflow workflow calls for it, or the user asks for it by name."},
-    {"name": "requesting-code-review", "source": "superpowers", "path": "skills/requesting-code-review", "tier": "sub",
+    {"name": "requesting-code-review", "source": "superpowers", "path": "skills/requesting-code-review", "tier": "sub", "patch": "patches/requesting-code-review.patch",
      "description": "Reviewer-dispatch template used by subagent-driven-development. Use only when that skill calls for it, or the user asks for it by name."},
     {"name": "using-git-worktrees", "source": "superpowers", "path": "skills/using-git-worktrees", "tier": "sub", "patch": "patches/using-git-worktrees.patch",
      "description": "Create or verify an isolated git worktree and record baseline tests. Use only when a devflow workflow or another skill calls for it, or the user asks for it by name."},

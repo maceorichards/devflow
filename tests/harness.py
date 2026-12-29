@@ -215,13 +215,13 @@ class SyncSandbox:
                 e[k] = v
         return e
 
-    def run(self, *args, env=None):
+    def run(self, *args, env=None, input=None):
         """Run sync.sh isolated from the runner's git and XDG settings; `env` overrides on top
-        (a None value deletes the key)."""
+        (a None value deletes the key). `input` is stdin text for interactive commands."""
         return subprocess.run(
             script_argv(os.path.join(self.repo, "sync.sh")) + list(args),
             cwd=self.repo, env=self._env(env), capture_output=True, text=True,
-            encoding="utf-8")  # sync.py runs with -X utf8; Windows' default would be cp1252
+            encoding="utf-8", input=input)  # sync.py runs with -X utf8; Windows' default would be cp1252
 
     def git(self, *args, cwd=None, check=True):
         """Run git with the same isolated environment as `run` (the sandbox HOME's

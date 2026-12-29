@@ -108,3 +108,9 @@ Why devflow is built the way it is. [SKILLS.md](SKILLS.md) says what is installe
 - **Why:** the devflow section loads into every session of every user, so a rule only contributors need is pure context cost (see 14). `AGENTS.md` is the one file most tools read. A table makes adding an agent one entry, so a smoke run can test any provider (see 15), and a Claude stand-in can answer for Codex under test.
 - **Cost accepted:** a smoke run makes live agent calls and creates a real GitHub repo. The codex entry is unverified until it has been smoke-run.
 - **Rejected:** keeping the rule in the devflow section; a local section-override mechanism (sync machinery for one rule); the old Claude-only bash scripts kept outside the repo (stale and personal); tracking results in the repo (an issue is the lasting record).
+
+## 17. Subagent model tiers are machine-local
+
+- **Decision:** each dispatch names `cheap`, `standard`, or `capable`. The slug comes from a per-provider table the user configures with `./sync.sh models`. The clone keeps git-ignored `models.local.json`; sync publishes selected rows to `$XDG_CONFIG_HOME/devflow/models.json` or `~/.config/devflow/models.json`. Skills read only the published file, through the `model-tiers` skill. A missing table hard-stops. Uninstall removes the published file and keeps the clone file.
+- **Why:** model slugs differ by provider and by machine, so they cannot live in the skill repo or in per-repo `/setup-devflow-skills`. Leaving the orchestrator to guess produced Claude models on a Grok Cursor session. Codex, Gemini and Cursor share `~/.agents/skills`, so the installed skills stay provider-neutral and look up the current provider's row at dispatch.
+- **Rejected:** baking slugs into installed skills; a pointer from skills to the clone; storing the table in `.devflow/agents/`; per-role overrides and reasoning-effort fields in this pass.

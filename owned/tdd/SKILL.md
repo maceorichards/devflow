@@ -40,7 +40,7 @@ If the repo has no test framework, propose one (pytest for Python) and ask befor
    - numerical tolerances with justifications.
 
    It describes **behavior only, never an implementation approach**. Save it to a temporary file outside the repo. If a spec exists, give the tester the spec's absolute path too.
-2. **Dispatch the tester** with the prompt in [tester-brief.md](tester-brief.md). Use a capable model; test quality is the point. The tester:
+2. **Dispatch the tester** with the prompt in [tester-brief.md](tester-brief.md). Resolve the `capable` tier with `../model-tiers/SKILL.md` (pass it as an absolute path); test quality is the point. The tester:
    - creates interface stubs that raise `NotImplementedError` (unless they exist already, or the ticket is interfaces-first, where the stubs are the implementer's deliverable),
    - writes black-box acceptance tests,
    - confirms **every one fails for the right reason**,

@@ -27,3 +27,7 @@ _Avoid_: Project rules, dev rules
 **Smoke run**:
 An unattended end-to-end run of a devflow workflow in a throwaway repo, with a stand-in agent answering the workflow's pauses, used to find defects in the skills.
 _Avoid_: Smoke test, e2e test
+
+**Model tier**:
+One of `cheap`, `standard`, or `capable`: the capability a subagent dispatch asks for. The machine's published model table maps each tier to a slug, or to `inherit`.
+_Avoid_: Cheap model, most capable model, mid-tier

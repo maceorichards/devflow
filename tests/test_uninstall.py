@@ -321,7 +321,7 @@ class UninstallInstructionsTest(unittest.TestCase):
         self.assertEqual(lines[i + 1:i + 5], [
             "  git ignore lines kept in ~/.config/git/ignore: .devflow/, .worktrees/, .claude/worktrees/",
             "  Cursor: delete the devflow section from Customize \u2192 Rules if you added it",
-            "  kept: this clone (devflow.local.json, vendor/) and every project's .devflow/ and .worktrees/",
+            "  kept: this clone (devflow.local.json, models.local.json, vendor/) and every project's .devflow/ and .worktrees/",
             "  to reinstall: ./sync.sh",
         ])
         after = _read(ignore) if os.path.exists(ignore) else None
